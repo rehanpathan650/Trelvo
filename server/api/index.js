@@ -17,7 +17,9 @@ let ready = null;
 async function boot() {
   await initStorage();
   await connectDB(env.MONGO_URI);
-  initMail();
+  // Not awaited, but kept alive so the SMTP check can finish after the
+  // first response instead of being frozen half way.
+  waitUntil(initMail().catch(() => {}));
   return createApp();
 }
 
@@ -30,7 +32,11 @@ export default async function handler(req, res) {
     const app = await ready;
     return app(req, res);
   } catch (err) {
-    logger.error('API failed to start', { err });
+    logger.error('API failed to start', {
+      err,
+      // The driver's per-server errors say whether it was the network, TLS or auth.
+      servers: [...(err.reason?.servers?.values?.() ?? [])].map((d) => `${d.address}: ${d.error?.message ?? d.type}`),
+    });
     res.statusCode = 503;
     res.setHeader('Content-Type', 'application/json');
     res.end(JSON.stringify({ error: { message: 'Service is starting up, try again in a moment' } }));
