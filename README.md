@@ -15,7 +15,7 @@ The name doesn't describe the product on purpose. It's short, easy to say in mos
 |---|---|
 | **App** | https://trelvo-nu.vercel.app |
 | **API** | https://trelvo-api.vercel.app (health: [/api/health](https://trelvo-api.vercel.app/api/health), docs: [/api/docs](https://trelvo-api.vercel.app/api/docs)) |
-| **Repository** | GITHUB_REPO_URL |
+| **Repository** | https://github.com/rehanpathan650/Trelvo |
 
 Test accounts on the live demo:
 
