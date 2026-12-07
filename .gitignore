@@ -18,3 +18,10 @@ playwright-report/
 # Local editor/agent settings
 .claude/
 .vercel/
+
+# Private notes (passwords)
+*.local.md
+
+# Demo video build files (the video is shared separately)
+docs/demo/clips/
+docs/demo/*.mp4
