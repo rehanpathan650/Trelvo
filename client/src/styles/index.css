@@ -1,0 +1,162 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/*
+  Design tokens. Values are space-separated RGB so Tailwind can apply alpha.
+  Every text/background pair used for body copy meets WCAG AA (4.5:1);
+  muted text on surface is 5.9:1 in light and 7.4:1 in dark.
+*/
+@layer base {
+  :root {
+    --paper: 247 248 250;        /* #F7F8FA  page background */
+    --surface: 255 255 255;      /* #FFFFFF  cards, inputs */
+    --sunken: 239 241 245;       /* #EFF1F5  wells, table headers */
+    --ink: 14 17 22;             /* #0E1116  primary text */
+    --muted: 84 93 108;          /* #545D6C  secondary text */
+    --subtle: 128 137 152;       /* #808998  placeholders, icons */
+    --line: 226 229 235;         /* #E2E5EB  borders */
+    --accent: 59 79 216;         /* #3B4FD8  cobalt indigo */
+    --accent-hover: 47 64 184;   /* #2F40B8 */
+    --accent-soft: 236 239 253;  /* #ECEFFD */
+    --accent-ink: 255 255 255;
+    --info: 14 116 144;          /* #0E7490 */
+    --ok: 4 120 87;              /* #047857 */
+    --warn: 146 100 0;           /* #926400 */
+    --bad: 190 36 64;            /* #BE2440 */
+    --shadow: 15 23 42;
+    color-scheme: light;
+  }
+
+  [data-theme='dark'] {
+    --paper: 10 12 16;           /* #0A0C10 */
+    --surface: 17 20 26;         /* #11141A */
+    --sunken: 24 28 36;          /* #181C24 */
+    --ink: 232 235 241;          /* #E8EBF1 */
+    --muted: 156 165 180;        /* #9CA5B4 */
+    --subtle: 112 121 137;       /* #707989 */
+    --line: 37 42 53;            /* #252A35 */
+    --accent: 138 153 255;       /* #8A99FF */
+    --accent-hover: 165 177 255; /* #A5B1FF */
+    --accent-soft: 28 33 66;     /* #1C2142 */
+    --accent-ink: 10 12 16;
+    --info: 94 200 226;          /* #5EC8E2 */
+    --ok: 52 211 153;            /* #34D399 */
+    --warn: 234 196 84;          /* #EAC454 */
+    --bad: 255 122 140;          /* #FF7A8C */
+    --shadow: 0 0 0;
+    color-scheme: dark;
+  }
+
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    @apply bg-paper font-sans text-base text-ink;
+    font-feature-settings: 'ss01', 'cv11', 'tnum' 0;
+  }
+
+  h1, h2, h3, h4 {
+    @apply font-semibold text-ink;
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  ::selection {
+    background: rgb(var(--accent) / 0.22);
+  }
+
+  :focus-visible {
+    outline: 2px solid rgb(var(--accent));
+    outline-offset: 2px;
+  }
+
+  input[type='number']::-webkit-inner-spin-button,
+  input[type='number']::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+@layer components {
+  .container-x {
+    @apply mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-8;
+  }
+
+  .eyebrow {
+    @apply text-sm font-medium text-accent;
+  }
+
+  .card {
+    @apply rounded-xl border border-line bg-surface shadow-xs;
+  }
+
+  .field-label {
+    @apply mb-2 block text-sm font-medium text-ink;
+  }
+
+  .field {
+    @apply block min-h-[44px] w-full rounded-lg border border-line bg-surface px-3.5 py-2.5 text-base text-ink
+      placeholder:text-subtle transition-[border-color,box-shadow] duration-150
+      hover:border-subtle/60 focus:border-accent focus:shadow-ring focus:outline-none
+      disabled:cursor-not-allowed disabled:bg-sunken disabled:text-muted;
+  }
+
+  .field[aria-invalid='true'] {
+    @apply border-bad focus:shadow-[0_0_0_4px_rgb(var(--bad)/0.15)];
+  }
+
+  .prose-legal h2 {
+    @apply mt-10 text-xl;
+  }
+  .prose-legal p,
+  .prose-legal li {
+    @apply mt-4 text-muted;
+  }
+  .prose-legal ul {
+    @apply list-disc pl-5;
+  }
+
+  .link {
+    @apply font-medium text-accent underline-offset-4 hover:underline;
+  }
+}
+
+@layer utilities {
+  .scrollbar-none {
+    scrollbar-width: none;
+  }
+  .scrollbar-none::-webkit-scrollbar {
+    display: none;
+  }
+
+  .bg-grid {
+    background-image: linear-gradient(rgb(var(--line) / 0.7) 1px, transparent 1px),
+      linear-gradient(90deg, rgb(var(--line) / 0.7) 1px, transparent 1px);
+    background-size: 48px 48px;
+  }
+
+  .mask-fade-b {
+    mask-image: linear-gradient(to bottom, black 40%, transparent);
+  }
+
+  .mask-fade-x {
+    mask-image: linear-gradient(to right, transparent, black 8%, black 92%, transparent);
+  }
+}

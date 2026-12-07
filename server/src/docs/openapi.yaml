@@ -1,0 +1,624 @@
+openapi: 3.0.3
+info:
+  title: Trelvo API
+  version: 2.0.0
+  description: |
+    REST API behind Trelvo, the service provider onboarding portal.
+
+    **Auth**: two `httpOnly` cookies. `trelvo_at` is a 15 minute access token
+    (path `/api`); `trelvo_rt` is an opaque refresh token (path `/api/auth`)
+    that rotates on every `POST /auth/refresh`. Replaying an old refresh token
+    revokes the whole session. Every non-GET request must also send
+    `X-Requested-With: XMLHttpRequest`, and a cross-site `Origin` is refused.
+
+    401 responses carry a `code` (`token_expired`, `session_revoked`,
+    `refresh_failed`, ...) so clients know whether to refresh or sign in again.
+
+    In Swagger UI, log in first with the "Try it out" button, the cookie is
+    then sent automatically for the rest of the calls.
+servers:
+  - url: /api
+tags:
+  - name: Auth
+  - name: Account
+  - name: Provider
+  - name: Admin
+  - name: Files
+  - name: Misc
+
+components:
+  securitySchemes:
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: trelvo_at
+  parameters:
+    XRequestedWith:
+      in: header
+      name: X-Requested-With
+      required: true
+      schema: { type: string, enum: [XMLHttpRequest], default: XMLHttpRequest }
+  schemas:
+    Error:
+      type: object
+      properties:
+        success: { type: boolean, example: false }
+        message: { type: string }
+        details:
+          type: array
+          items:
+            type: object
+            properties:
+              field: { type: string }
+              message: { type: string }
+    User:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        email: { type: string }
+        role: { type: string, enum: [provider, admin] }
+        lastLoginAt: { type: string, format: date-time }
+    File:
+      type: object
+      properties:
+        _id: { type: string }
+        originalName: { type: string }
+        mimeType: { type: string }
+        size: { type: integer }
+        uploadedAt: { type: string, format: date-time }
+        kind: { type: string, enum: [id_proof, address_proof, certificate, other] }
+    Provider:
+      type: object
+      properties:
+        id: { type: string }
+        fullName: { type: string }
+        email: { type: string }
+        phone: { type: string }
+        headline: { type: string }
+        bio: { type: string }
+        categories: { type: array, items: { type: string } }
+        skills: { type: array, items: { type: string } }
+        experienceYears: { type: integer }
+        hourlyRate: { type: integer }
+        location:
+          type: object
+          properties:
+            addressLine: { type: string }
+            city: { type: string }
+            state: { type: string }
+            pincode: { type: string }
+            serviceRadiusKm: { type: integer }
+        photo: { $ref: '#/components/schemas/File' }
+        documents: { type: array, items: { $ref: '#/components/schemas/File' } }
+        status: { type: string, enum: [draft, pending, approved, rejected] }
+        rejectionReason: { type: string }
+        submittedAt: { type: string, format: date-time }
+        reviewedAt: { type: string, format: date-time }
+        isEditable: { type: boolean }
+    ProfileResponse:
+      type: object
+      properties:
+        success: { type: boolean }
+        provider: { $ref: '#/components/schemas/Provider' }
+        completion:
+          type: object
+          properties:
+            percent: { type: integer }
+            ready: { type: boolean }
+            missing:
+              type: array
+              items: { type: object, properties: { key: { type: string }, label: { type: string } } }
+  responses:
+    Error:
+      description: Error
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+
+paths:
+  /health:
+    get:
+      tags: [Misc]
+      summary: Liveness + DB check
+      responses:
+        '200': { description: OK }
+        '503': { description: Database unreachable }
+
+  /meta:
+    get:
+      tags: [Misc]
+      summary: Categories, document kinds and upload limits
+      responses:
+        '200': { description: OK }
+
+  /auth/register:
+    post:
+      tags: [Auth]
+      summary: Create a provider account
+      parameters: [{ $ref: '#/components/parameters/XRequestedWith' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, email, password]
+              properties:
+                name: { type: string, example: Ravi Kumar }
+                email: { type: string, example: ravi@example.com }
+                password: { type: string, example: hunter2hunter2 }
+      responses:
+        '201':
+          description: Created, session cookie set
+          content:
+            {
+              application/json:
+                { schema: { type: object, properties: { user: { $ref: '#/components/schemas/User' } } } },
+            }
+        '400': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: Sign in (providers and admins)
+      parameters: [{ $ref: '#/components/parameters/XRequestedWith' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string }
+                password: { type: string }
+      responses:
+        '200': { description: Signed in, session cookie set }
+        '401': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+
+  /auth/logout:
+    post:
+      tags: [Auth]
+      summary: Clear the session cookie
+      parameters: [{ $ref: '#/components/parameters/XRequestedWith' }]
+      responses:
+        '200': { description: OK }
+
+  /auth/logout-all:
+    post:
+      tags: [Auth]
+      summary: Revoke every session for the current user
+      security: [{ cookieAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/XRequestedWith' }]
+      responses:
+        '200': { description: OK }
+
+  /auth/me:
+    get:
+      tags: [Auth]
+      summary: Current user
+      security: [{ cookieAuth: [] }]
+      responses:
+        '200': { description: OK }
+        '401': { $ref: '#/components/responses/Error' }
+
+  /providers/me:
+    get:
+      tags: [Provider]
+      summary: Own profile + completion checklist
+      security: [{ cookieAuth: [] }]
+      responses:
+        '200':
+          {
+            description: OK,
+            content: { application/json: { schema: { $ref: '#/components/schemas/ProfileResponse' } } },
+          }
+    patch:
+      tags: [Provider]
+      summary: Update profile (any subset of fields)
+      description: Only allowed while status is draft, pending or rejected.
+      security: [{ cookieAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/XRequestedWith' }]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                fullName: { type: string }
+                phone: { type: string, example: '9876543210' }
+                headline: { type: string }
+                bio: { type: string }
+                categories: { type: array, items: { type: string }, example: [plumbing, electrical] }
+                skills: { type: array, items: { type: string }, example: [Leak repair, Wiring] }
+                experienceYears: { type: integer, example: 6 }
+                hourlyRate: { type: integer, nullable: true, example: 400 }
+                location:
+                  type: object
+                  properties:
+                    addressLine: { type: string }
+                    city: { type: string }
+                    state: { type: string }
+                    pincode: { type: string, example: '560001' }
+                    serviceRadiusKm: { type: integer, example: 10 }
+      responses:
+        '200':
+          {
+            description: OK,
+            content: { application/json: { schema: { $ref: '#/components/schemas/ProfileResponse' } } },
+          }
+        '400': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+
+  /providers/me/photo:
+    post:
+      tags: [Provider]
+      summary: 'Upload / replace profile photo (JPG, PNG, WEBP)'
+      security: [{ cookieAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/XRequestedWith' }]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                photo: { type: string, format: binary }
+      responses:
+        '201': { description: Uploaded }
+        '400': { $ref: '#/components/responses/Error' }
+
+  /providers/me/documents:
+    post:
+      tags: [Provider]
+      summary: 'Upload a verification document (JPG, PNG, WEBP, PDF)'
+      security: [{ cookieAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/XRequestedWith' }]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                kind: { type: string, enum: [id_proof, address_proof, certificate, other] }
+                document: { type: string, format: binary }
+      responses:
+        '201': { description: Uploaded }
+        '400': { $ref: '#/components/responses/Error' }
+
+  /providers/me/documents/{docId}:
+    delete:
+      tags: [Provider]
+      summary: Remove a document
+      security: [{ cookieAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/XRequestedWith' }
+        - { in: path, name: docId, required: true, schema: { type: string } }
+      responses:
+        '200': { description: Removed }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /providers/me/submit:
+    post:
+      tags: [Provider]
+      summary: Submit the application for review
+      security: [{ cookieAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/XRequestedWith' }]
+      responses:
+        '200': { description: Status is now pending }
+        '400': { description: Profile incomplete, details lists what is missing }
+        '409': { $ref: '#/components/responses/Error' }
+
+  /files/{providerId}/{fileId}:
+    get:
+      tags: [Files]
+      summary: Stream an uploaded file (owner or admin only)
+      security: [{ cookieAuth: [] }]
+      parameters:
+        - { in: path, name: providerId, required: true, schema: { type: string } }
+        - { in: path, name: fileId, required: true, schema: { type: string } }
+        - { in: query, name: download, schema: { type: string, enum: ['1'] } }
+      responses:
+        '200': { description: File bytes }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /admin/stats:
+    get:
+      tags: [Admin]
+      summary: Dashboard statistics
+      security: [{ cookieAuth: [] }]
+      responses:
+        '200': { description: OK }
+        '403': { $ref: '#/components/responses/Error' }
+
+  /admin/providers:
+    get:
+      tags: [Admin]
+      summary: Search, filter and paginate providers
+      security: [{ cookieAuth: [] }]
+      parameters:
+        - { in: query, name: page, schema: { type: integer, default: 1 } }
+        - { in: query, name: limit, schema: { type: integer, default: 10, maximum: 50 } }
+        - { in: query, name: search, schema: { type: string }, description: 'Name, email, phone, skill or city' }
+        - { in: query, name: status, schema: { type: string, enum: [draft, pending, approved, rejected] } }
+        - { in: query, name: category, schema: { type: string } }
+        - { in: query, name: city, schema: { type: string } }
+        - { in: query, name: sort, schema: { type: string, enum: [newest, oldest, name, submitted], default: newest } }
+      responses:
+        '200': { description: OK }
+
+  /admin/providers/{id}:
+    get:
+      tags: [Admin]
+      summary: Full provider profile with documents and history
+      security: [{ cookieAuth: [] }]
+      parameters: [{ in: path, name: id, required: true, schema: { type: string } }]
+      responses:
+        '200': { description: OK }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /admin/providers/{id}/status:
+    patch:
+      tags: [Admin]
+      summary: Approve or reject a pending application
+      security: [{ cookieAuth: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/XRequestedWith' }
+        - { in: path, name: id, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: { type: string, enum: [approved, rejected] }
+                remarks: { type: string, description: 'Required (10+ chars) when rejecting' }
+      responses:
+        '200': { description: OK }
+        '400': { $ref: '#/components/responses/Error' }
+        '409': { description: Application is not pending }
+  /auth/login/2fa:
+    post:
+      tags: [Auth]
+      summary: Finish an admin sign-in with a TOTP code
+      description: Called after /auth/login answered twoFactorRequired with a challenge.
+      parameters: [{ $ref: '#/components/parameters/XRequestedWith' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [challenge, code]
+              properties:
+                challenge: { type: string }
+                code: { type: string }
+      responses:
+        '200': { description: OK }
+        '400': { description: Validation error }
+        '401': { description: Not signed in }
+  /auth/refresh:
+    post:
+      tags: [Auth]
+      summary: Rotate the refresh token and issue a new access token
+      parameters: [{ $ref: '#/components/parameters/XRequestedWith' }]
+      responses:
+        '200': { description: OK }
+        '400': { description: Validation error }
+        '401': { description: Not signed in }
+  /auth/verify-email:
+    post:
+      tags: [Auth]
+      summary: Confirm an email address with the emailed token
+      parameters: [{ $ref: '#/components/parameters/XRequestedWith' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token]
+              properties:
+                token: { type: string }
+      responses:
+        '200': { description: OK }
+        '400': { description: Validation error }
+        '401': { description: Not signed in }
+  /auth/verify-email/resend:
+    post:
+      tags: [Auth]
+      summary: Send a fresh verification email
+      security: [{ cookieAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/XRequestedWith' }]
+      responses:
+        '200': { description: OK }
+        '400': { description: Validation error }
+        '401': { description: Not signed in }
+  /auth/forgot-password:
+    post:
+      tags: [Auth]
+      summary: Email a password reset link (same answer whether or not the account exists)
+      parameters: [{ $ref: '#/components/parameters/XRequestedWith' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: { type: string }
+      responses:
+        '200': { description: OK }
+        '400': { description: Validation error }
+        '401': { description: Not signed in }
+  /auth/reset-password:
+    post:
+      tags: [Auth]
+      summary: Set a new password with a reset token; signs out every session
+      parameters: [{ $ref: '#/components/parameters/XRequestedWith' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token, password]
+              properties:
+                token: { type: string }
+                password: { type: string }
+      responses:
+        '200': { description: OK }
+        '400': { description: Validation error }
+        '401': { description: Not signed in }
+  /account/sessions:
+    get:
+      tags: [Account]
+      summary: List active sessions for the signed-in user
+      security: [{ cookieAuth: [] }]
+      responses:
+        '200': { description: OK }
+        '400': { description: Validation error }
+        '401': { description: Not signed in }
+  /account/sessions/{id}:
+    delete:
+      tags: [Account]
+      summary: Revoke one of your sessions
+      security: [{ cookieAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/XRequestedWith' }]
+      responses:
+        '200': { description: OK }
+        '400': { description: Validation error }
+        '401': { description: Not signed in }
+  /account/password:
+    post:
+      tags: [Account]
+      summary: Change password; other sessions are signed out
+      security: [{ cookieAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/XRequestedWith' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [currentPassword, newPassword]
+              properties:
+                currentPassword: { type: string }
+                newPassword: { type: string }
+      responses:
+        '200': { description: OK }
+        '400': { description: Validation error }
+        '401': { description: Not signed in }
+  /account:
+    delete:
+      tags: [Account]
+      summary: Delete your provider account and all uploaded files
+      security: [{ cookieAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/XRequestedWith' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [password]
+              properties:
+                password: { type: string }
+      responses:
+        '200': { description: OK }
+        '400': { description: Validation error }
+        '401': { description: Not signed in }
+  /account/2fa/setup:
+    post:
+      tags: [Account]
+      summary: 'Admins - start TOTP setup, returns secret and QR code'
+      security: [{ cookieAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/XRequestedWith' }]
+      responses:
+        '200': { description: OK }
+        '400': { description: Validation error }
+        '401': { description: Not signed in }
+  /account/2fa/enable:
+    post:
+      tags: [Account]
+      summary: 'Admins - confirm setup with a code'
+      security: [{ cookieAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/XRequestedWith' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code]
+              properties:
+                code: { type: string }
+      responses:
+        '200': { description: OK }
+        '400': { description: Validation error }
+        '401': { description: Not signed in }
+  /account/2fa/disable:
+    post:
+      tags: [Account]
+      summary: 'Admins - turn TOTP off'
+      security: [{ cookieAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/XRequestedWith' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [password, code]
+              properties:
+                password: { type: string }
+                code: { type: string }
+      responses:
+        '200': { description: OK }
+        '400': { description: Validation error }
+        '401': { description: Not signed in }
+  /admin/activity:
+    get:
+      tags: [Admin]
+      summary: 'Audit log of admin actions (paginated, filter by action)'
+      security: [{ cookieAuth: [] }]
+      responses:
+        '200': { description: OK }
+        '400': { description: Validation error }
+        '401': { description: Not signed in }
+  /admin/messages:
+    get:
+      tags: [Admin]
+      summary: Contact form messages (paginated)
+      security: [{ cookieAuth: [] }]
+      responses:
+        '200': { description: OK }
+        '400': { description: Validation error }
+        '401': { description: Not signed in }
+  /contact:
+    post:
+      tags: [Misc]
+      summary: Public contact form. Has a hidden "website" honeypot field.
+      parameters: [{ $ref: '#/components/parameters/XRequestedWith' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, email, message]
+              properties:
+                name: { type: string }
+                email: { type: string }
+                message: { type: string }
+      responses:
+        '200': { description: OK }
+        '400': { description: Validation error }
+        '401': { description: Not signed in }

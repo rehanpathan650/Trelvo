@@ -1,0 +1,54 @@
+{
+  "name": "trelvo-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "REST API for Trelvo, the service provider onboarding portal",
+  "type": "module",
+  "main": "src/server.js",
+  "engines": {
+    "node": ">=20.11"
+  },
+  "scripts": {
+    "dev": "node --watch-path=src src/server.js",
+    "start": "node src/server.js",
+    "start:cluster": "node src/cluster.js",
+    "seed:admin": "node src/scripts/seedAdmin.js",
+    "seed:demo": "node src/scripts/seedDemo.js",
+    "mail:test": "node src/scripts/mailTest.js",
+    "test": "node --test --test-concurrency=1 tests/*.test.js",
+    "lint": "eslint .",
+    "format": "prettier --write \"src/**/*.js\" \"tests/**/*.js\"",
+    "format:check": "prettier --check \"src/**/*.js\" \"tests/**/*.js\""
+  },
+  "dependencies": {
+    "@vercel/functions": "3.12.2",
+    "bcryptjs": "2.4.3",
+    "compression": "1.8.2",
+    "cookie-parser": "1.4.7",
+    "cors": "2.8.6",
+    "dotenv": "16.6.1",
+    "express": "4.22.3",
+    "express-mongo-sanitize": "2.2.0",
+    "express-rate-limit": "8.7.5",
+    "helmet": "8.3.0",
+    "hpp": "0.2.3",
+    "js-yaml": "4.3.2",
+    "jsonwebtoken": "9.0.3",
+    "mongoose": "8.24.12",
+    "multer": "2.5.0",
+    "nodemailer": "10.6.4",
+    "qrcode": "1.5.4",
+    "rate-limit-redis": "6.0.2",
+    "redis": "6.4.0",
+    "swagger-ui-express": "5.0.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@eslint/js": "9.39.5",
+    "eslint": "9.39.5",
+    "globals": "17.15.0",
+    "mongodb-memory-server": "10.4.3",
+    "prettier": "3.10.2",
+    "supertest": "7.3.2"
+  }
+}
